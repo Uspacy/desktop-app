@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain, Notification } from 'electron';
 
 import { initBadgeListener } from './utils/badge';
 import { getStartUrl } from './utils/cluster';
+import { signInWithGoogleFromFrame } from './utils/googleSignIn';
 import { setApplicationMenu } from './utils/menu';
 import { createWindow } from './utils/window';
 
@@ -37,10 +38,18 @@ const initNotificationListener = () => {
 	});
 };
 
+const initGoogleSignInHandler = () => {
+	// The sender check (top-level frame on a Uspacy origin) is in signInWithGoogleFromFrame
+	ipcMain.handle('google-sign-in', (event) =>
+		signInWithGoogleFromFrame(event.senderFrame, { userAgent: event.sender.getUserAgent(), onCallback: focusMainWindow }),
+	);
+};
+
 const start = () => {
 	mainWindow = createWindow();
 	initBadgeListener(mainWindow);
 	initNotificationListener();
+	initGoogleSignInHandler();
 	setApplicationMenu(mainWindow);
 	const url = getStartUrl();
 	mainWindow.loadURL(url);

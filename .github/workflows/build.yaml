@@ -47,6 +47,10 @@ jobs:
           API_KEY_ID: ${{ secrets.API_KEY_ID }}
           API_KEY_ISSUER_ID: ${{ secrets.API_KEY_ISSUER_ID }}
           appleApiKey: ~/private_keys/AuthKey_${{ secrets.API_KEY_ID }}.p8
+          # Google "Desktop app" OAuth client for "Sign in with Google" (webpack.config.ts DefinePlugin).
+          # Not confidential once shipped (Google treats desktop clients as public); unset = the feature reports "not_configured".
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
 
   release-mac-arm64:
     runs-on: macos-26
@@ -82,6 +86,10 @@ jobs:
           API_KEY_ID: ${{ secrets.API_KEY_ID }}
           API_KEY_ISSUER_ID: ${{ secrets.API_KEY_ISSUER_ID }}
           appleApiKey: ~/private_keys/AuthKey_${{ secrets.API_KEY_ID }}.p8
+          # Google "Desktop app" OAuth client for "Sign in with Google" (webpack.config.ts DefinePlugin).
+          # Not confidential once shipped (Google treats desktop clients as public); unset = the feature reports "not_configured".
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
 
   release-linux-arm64:
     runs-on: ubuntu-latest
@@ -117,5 +125,9 @@ jobs:
           API_KEY_ID: ${{ secrets.API_KEY_ID }}
           API_KEY_ISSUER_ID: ${{ secrets.API_KEY_ISSUER_ID }}
           appleApiKey: ~/private_keys/AuthKey_${{ secrets.API_KEY_ID }}.p8
+          # Google "Desktop app" OAuth client for "Sign in with Google" (webpack.config.ts DefinePlugin).
+          # Not confidential once shipped (Google treats desktop clients as public); unset = the feature reports "not_configured".
+          GOOGLE_DESKTOP_CLIENT_ID: ${{ secrets.GOOGLE_DESKTOP_CLIENT_ID }}
+          GOOGLE_DESKTOP_CLIENT_SECRET: ${{ secrets.GOOGLE_DESKTOP_CLIENT_SECRET }}
 
 

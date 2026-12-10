@@ -1,6 +1,6 @@
 import HtmlWebpackPlugin from 'html-webpack-plugin';
 import MiniCssExtractPlugin from 'mini-css-extract-plugin';
-import { Configuration, container } from 'webpack';
+import { Configuration, container, DefinePlugin } from 'webpack';
 
 const { ModuleFederationPlugin } = container;
 const deps = require('./package.json').dependencies;
@@ -45,6 +45,15 @@ const main: Configuration = {
 	entry: {
 		main: './src/main.ts',
 	},
+	plugins: [
+		// Google "Desktop app" OAuth client for "Sign in with Google" (src/utils/googleSignIn.ts).
+		// Google treats desktop clients as public, so the secret is not confidential once shipped.
+		// Without both values the app builds, and its Google sign-in reports "not_configured".
+		new DefinePlugin({
+			__GOOGLE_DESKTOP_CLIENT_ID__: JSON.stringify(process.env.GOOGLE_DESKTOP_CLIENT_ID || ''),
+			__GOOGLE_DESKTOP_CLIENT_SECRET__: JSON.stringify(process.env.GOOGLE_DESKTOP_CLIENT_SECRET || ''),
+		}),
+	],
 };
 
 const preload: Configuration = {
