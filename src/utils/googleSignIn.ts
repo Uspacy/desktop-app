@@ -8,9 +8,11 @@
  * The Google ID token never reaches web content.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'crypto';
-import { net, shell } from 'electron';
+import { net, shell, WebFrameMain } from 'electron';
 import { createServer, ServerResponse } from 'http';
 import { AddressInfo } from 'net';
+
+import { isUspacyUrl } from './uspacyOrigin';
 
 // Google "Desktop app" OAuth client, injected at build time (webpack.config.ts). Google treats desktop
 // clients as public: the secret ships in the binary and is not confidential, so PKCE is what protects the code.
@@ -27,7 +29,7 @@ export const CALLBACK_TIMEOUT_MS = 5 * 60 * 1000;
 /**
  * Why the flow stopped before the auth API answered:
  * - not_configured: the build has no Desktop OAuth client;
- * - forbidden: the request did not come from the Uspacy sign-in page;
+ * - forbidden: the request did not come from a top-level Uspacy page;
  * - cancelled: a newer attempt replaced this one;
  * - timeout: the browser did not come back within 5 minutes;
  * - access_denied: the user declined on Google's page;
@@ -45,8 +47,8 @@ export interface GoogleSignInResult {
 }
 
 export interface GoogleSignInOptions {
-	// Origin of the Uspacy sign-in page; the auth API is called on the same origin
-	authOrigin: string;
+	// Origin of the Uspacy page that asked (auth.uspacy.<cluster> or a portal); the auth API's /auth/v1 is served on every Uspacy host
+	origin: string;
 	// The window's user agent, so the new session is recorded as the desktop app
 	userAgent?: string;
 	// Called once the browser has come back with Google's answer
@@ -230,12 +232,12 @@ const exchangeCodeForIdToken = async (
 };
 
 const signInToUspacy = async (
-	params: { authOrigin: string; idToken: string; nonceRaw: string; userAgent?: string },
+	params: { origin: string; idToken: string; nonceRaw: string; userAgent?: string },
 	signal: AbortSignal,
 ): Promise<GoogleSignInResult> => {
 	const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
 	if (params.userAgent) headers['User-Agent'] = params.userAgent;
-	const response = await net.fetch(`${params.authOrigin}${USPACY_GOOGLE_TOKEN_PATH}`, {
+	const response = await net.fetch(`${params.origin}${USPACY_GOOGLE_TOKEN_PATH}`, {
 		method: 'POST',
 		headers,
 		body: JSON.stringify({ idToken: params.idToken, nonce: params.nonceRaw, transport: 'handoff', rememberMe: true }),
@@ -278,7 +280,7 @@ export const signInWithGoogle = async (options: GoogleSignInOptions): Promise<Go
 
 		const idToken = await exchangeCodeForIdToken({ code, clientId, clientSecret, verifier, redirectUri }, signal);
 		if (!idToken) return googleSignInFailure('google_failed');
-		return await signInToUspacy({ authOrigin: options.authOrigin, idToken, nonceRaw, userAgent: options.userAgent }, signal);
+		return await signInToUspacy({ origin: options.origin, idToken, nonceRaw, userAgent: options.userAgent }, signal);
 	} catch (e) {
 		if (e instanceof LoopbackError) return googleSignInFailure(e.reason);
 		return googleSignInFailure(signal.aborted ? 'cancelled' : 'failed');
@@ -286,4 +288,14 @@ export const signInWithGoogle = async (options: GoogleSignInOptions): Promise<Go
 		listener?.close();
 		if (currentAttempt === attempt) currentAttempt = undefined;
 	}
+};
+
+// Entry point for the IPC handler. Any frame can send IPC, so only a top-level page on a Uspacy origin may
+// start a sign-in: the auth host or a portal, which mounts the sign-in page at /auth/ for logged-out users.
+export const signInWithGoogleFromFrame = async (
+	frame: Pick<WebFrameMain, 'origin' | 'parent'> | null,
+	options: Omit<GoogleSignInOptions, 'origin'>,
+): Promise<GoogleSignInResult> => {
+	if (!frame || frame.parent || !isUspacyUrl(frame.origin)) return googleSignInFailure('forbidden');
+	return signInWithGoogle({ ...options, origin: frame.origin });
 };

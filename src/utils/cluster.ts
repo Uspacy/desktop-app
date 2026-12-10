@@ -9,6 +9,3 @@ export const getStartUrl = () => {
 	const cluster = getClusterByLocale();
 	return `https://auth.uspacy.${cluster}`;
 };
-
-// The origin of the sign-in page the window starts on; only that page may start "Sign in with Google"
-export const getAuthOrigin = () => new URL(getStartUrl()).origin;
