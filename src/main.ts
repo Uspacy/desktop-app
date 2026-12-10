@@ -1,7 +1,8 @@
 import { app, BrowserWindow, ipcMain, Notification } from 'electron';
 
 import { initBadgeListener } from './utils/badge';
-import { getStartUrl } from './utils/cluster';
+import { getAuthOrigin, getStartUrl } from './utils/cluster';
+import { googleSignInFailure, signInWithGoogle } from './utils/googleSignIn';
 import { setApplicationMenu } from './utils/menu';
 import { createWindow } from './utils/window';
 
@@ -37,10 +38,21 @@ const initNotificationListener = () => {
 	});
 };
 
+const initGoogleSignInHandler = () => {
+	ipcMain.handle('google-sign-in', (event) => {
+		// Any frame can send IPC, so only the top-level Uspacy sign-in page may start a sign-in
+		const frame = event.senderFrame;
+		const authOrigin = getAuthOrigin();
+		if (!frame || frame.parent || frame.origin !== authOrigin) return googleSignInFailure('forbidden');
+		return signInWithGoogle({ authOrigin, userAgent: event.sender.getUserAgent(), onCallback: focusMainWindow });
+	});
+};
+
 const start = () => {
 	mainWindow = createWindow();
 	initBadgeListener(mainWindow);
 	initNotificationListener();
+	initGoogleSignInHandler();
 	setApplicationMenu(mainWindow);
 	const url = getStartUrl();
 	mainWindow.loadURL(url);
